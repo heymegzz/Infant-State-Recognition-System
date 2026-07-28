@@ -152,6 +152,12 @@ def tune_and_train(
 
         fit_kw: Dict[str, Any] = {}
         if needs_sw:
+            # KNOWN LIMITATION: sample_weight is computed on the full y array.
+            # While sklearn slices this array per fold, the values reflect global
+            # class balance, not each fold's actual training-subset balance.
+            # This may make hyperparameter selection slightly suboptimal.
+            # The manual CV evaluation loop (_manual_cv_scores) correctly recomputes
+            # this per-fold, so reported metrics are accurate.
             fit_kw["clf__sample_weight"] = compute_sample_weight("balanced", y)
 
         search = RandomizedSearchCV(

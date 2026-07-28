@@ -17,9 +17,10 @@ The dataset contains a sample-rate confound (e.g. the `hungry` class was entirel
   - Handled severe class imbalances via `class_weight='balanced'` and manual CV `sample_weight` for XGBoost.
   - Wrote robust single-file inference wrapper (`predict.py`).
   - Added Jupyter percent-cell notebooks in `notebooks/` corresponding to syllabus weeks.
-- **[2026-07-28] Pipeline Execution & Verification:**
-  - Full pipeline successfully executed end-to-end on real dataset via `run_pipeline.py`.
-  - XGBoost CV loop corrected to apply sample weights per fold, raising its Macro F1 from ~0.24 to ~0.32.
-  - Learning curve generation hardened to avoid single-class slices on the rare `cold_hot` class.
-  - Inference engine hardened to rely on explicit persisted feature names rather than dict insertion order.
-  - Generated reports (`reports/`) and figures (`figures/`) successfully committed.
+- **[2026-07-28] Audit Fixes (P0/P1):**
+  - **P0:** Implemented 4kHz band-cap in preprocessing pipeline to quantify the 8kHz vs 44.1kHz bandwidth confound. The pipeline now executes a dual-variant run (baseline vs bandcapped).
+  - **P0:** Replaced training-set predictions with out-of-fold `cross_val_predict` to ensure the confusion matrix accurately reflects generalization performance. Updated notebook 4 captions to match.
+  - **P1:** Added `technical_report.md` and `slide_outline.md` summarizing the project and the confound finding.
+  - **P1:** Documented a known limitation: XGBoost `sample_weight` during `RandomizedSearchCV` is computed globally on the full label array, which may make hyperparameter selection slightly suboptimal compared to computing per-fold. (Metrics reported by the manual CV loop remain accurate).
+- **[2026-07-28] Pending Manual Steps:**
+  - Record the 3-minute demo video of `predict.py` running on an unseen `.wav` file as required by the final deliverables.
