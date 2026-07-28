@@ -37,7 +37,7 @@ def main():
 
     # ── 1. Feature dataset ──────────────────────────────────────────────
     log.info("=== Building Feature Dataset ===")
-    df = build_dataset(force_rebuild=False)
+    df = build_dataset(force_rebuild=True)
     plot_class_distribution(df["label"])
 
     # ── 2. Sample audio visualizations ──────────────────────────────────
