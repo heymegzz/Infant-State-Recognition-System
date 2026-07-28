@@ -92,14 +92,15 @@ def compute_learning_curve(
     sizes, train_sc, val_sc = learning_curve(
         estimator, X, y, groups=groups,
         cv=cv,
-        train_sizes=np.linspace(0.2, 1.0, 8),
+        train_sizes=np.linspace(0.4, 1.0, 6),  # 0.4 floor avoids single-class slices on rare classes
         scoring="f1_macro",
         n_jobs=-1,
+        error_score=np.nan,
     )
     return {
         "train_sizes": sizes,
-        "train_mean": np.mean(train_sc, axis=1),
-        "train_std": np.std(train_sc, axis=1),
-        "val_mean": np.mean(val_sc, axis=1),
-        "val_std": np.std(val_sc, axis=1),
+        "train_mean": np.nanmean(train_sc, axis=1),
+        "train_std": np.nanstd(train_sc, axis=1),
+        "val_mean": np.nanmean(val_sc, axis=1),
+        "val_std": np.nanstd(val_sc, axis=1),
     }
