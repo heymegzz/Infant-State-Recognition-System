@@ -26,17 +26,18 @@ class InferenceEngine:
     ):
         model_path = model_dir / f"{model_name}_pipeline.joblib"
         le_path = model_dir / "label_encoder.joblib"
+        fn_path = model_dir / "feature_names.joblib"
 
-        if not model_path.exists():
-            raise FileNotFoundError(f"No model at {model_path}")
-        if not le_path.exists():
-            raise FileNotFoundError(f"No label encoder at {le_path}")
+        for p in [model_path, le_path, fn_path]:
+            if not p.exists():
+                raise FileNotFoundError(f"Missing artifact: {p}")
 
         self.pipeline = joblib.load(model_path)
         self.le = joblib.load(le_path)
+        self.feature_names = joblib.load(fn_path)
         self.audio_cfg = audio_cfg
         self.feat_cfg = feat_cfg
-        log.info("Loaded model: %s", model_name)
+        log.info("Loaded model: %s (%d features)", model_name, len(self.feature_names))
 
     def __call__(self, wav_path: Union[str, Path]) -> Dict:
         return self.predict(wav_path)
@@ -49,7 +50,11 @@ class InferenceEngine:
         y, sr = preprocess(wav_path, self.audio_cfg)
         feats = extract_features(y, sr, self.feat_cfg)
 
-        X = np.array([list(feats.values())], dtype=np.float32)
+        # Explicit named alignment — never rely on dict insertion order
+        missing = set(self.feature_names) - set(feats)
+        if missing:
+            raise ValueError(f"Extracted features missing expected columns: {missing}")
+        X = np.array([[feats[name] for name in self.feature_names]], dtype=np.float32)
         X = np.nan_to_num(X, nan=0.0, posinf=0.0, neginf=0.0)
 
         pred_idx = self.pipeline.predict(X)[0]
