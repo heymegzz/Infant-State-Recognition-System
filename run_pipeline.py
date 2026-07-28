@@ -87,7 +87,7 @@ def main():
     plot_learning_curve(lc, title=f"{best_name} — Learning Curve")
 
     # ── 5. Save ─────────────────────────────────────────────────────────
-    save_model(best_est, le, best_name)
+    save_model(best_est, le, best_name, feat_names)
 
     # ── 6. Inference smoke test ─────────────────────────────────────────
     from src.predict import predict
