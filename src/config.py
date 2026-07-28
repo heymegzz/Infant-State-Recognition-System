@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -13,6 +13,7 @@ class AudioConfig:
     duration_sec: float = 7.0
     mono: bool = True
     top_db: int = 30
+    band_limit_hz: Optional[int] = None  # low-pass cutoff; set to 4000 to remove bandwidth confound
 
 
 @dataclass(frozen=True)

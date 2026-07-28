@@ -23,16 +23,16 @@ sns.set_palette("Set2")
 _CFG = FeatureConfig()
 
 
-def _savefig(fig: plt.Figure, name: str, out: Path = Paths.figures):
+def _savefig(fig: plt.Figure, name: str, out: Path = Paths.figures, suffix: str = ""):
     out.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out / f"{name}.png", dpi=150, bbox_inches="tight")
+    fig.savefig(out / f"{name}{suffix}.png", dpi=150, bbox_inches="tight")
     plt.close(fig)
 
 
 # ---------------------------------------------------------------------------
 # Audio visualizations
 # ---------------------------------------------------------------------------
-def plot_class_distribution(labels: pd.Series, out: Path = Paths.figures):
+def plot_class_distribution(labels: pd.Series, out: Path = Paths.figures, suffix: str = ""):
     fig, ax = plt.subplots()
     counts = labels.value_counts().sort_index()
     colors = sns.color_palette("Set2", len(counts))
@@ -42,18 +42,19 @@ def plot_class_distribution(labels: pd.Series, out: Path = Paths.figures):
     ax.set_ylabel("Count")
     ax.bar_label(ax.containers[0])
     plt.xticks(rotation=45, ha="right")
-    _savefig(fig, "class_distribution", out)
+    _savefig(fig, "class_distribution", out, suffix)
 
 
-def plot_waveform(y: np.ndarray, sr: int, title: str = "Waveform", out: Path = Paths.figures):
+def plot_waveform(y: np.ndarray, sr: int, title: str = "Waveform",
+                  out: Path = Paths.figures, suffix: str = ""):
     fig, ax = plt.subplots()
     librosa.display.waveshow(y, sr=sr, ax=ax, alpha=0.7)
     ax.set_title(title)
-    _savefig(fig, f"waveform_{title.lower().replace(' ', '_')}", out)
+    _savefig(fig, f"waveform_{title.lower().replace(' ', '_')}", out, suffix)
 
 
 def plot_spectrogram(y: np.ndarray, sr: int, title: str = "Spectrogram",
-                     cfg: FeatureConfig = _CFG, out: Path = Paths.figures):
+                     cfg: FeatureConfig = _CFG, out: Path = Paths.figures, suffix: str = ""):
     fig, ax = plt.subplots()
     S = librosa.feature.melspectrogram(y=y, sr=sr, n_fft=cfg.n_fft,
                                        hop_length=cfg.hop_length, n_mels=cfg.n_mels)
@@ -62,11 +63,11 @@ def plot_spectrogram(y: np.ndarray, sr: int, title: str = "Spectrogram",
                                     x_axis="time", y_axis="mel", ax=ax)
     fig.colorbar(img, ax=ax, format="%+2.0f dB")
     ax.set_title(title)
-    _savefig(fig, f"spectrogram_{title.lower().replace(' ', '_')}", out)
+    _savefig(fig, f"spectrogram_{title.lower().replace(' ', '_')}", out, suffix)
 
 
 def plot_mfcc(y: np.ndarray, sr: int, title: str = "MFCC",
-              cfg: FeatureConfig = _CFG, out: Path = Paths.figures):
+              cfg: FeatureConfig = _CFG, out: Path = Paths.figures, suffix: str = ""):
     fig, ax = plt.subplots()
     mfcc = librosa.feature.mfcc(y=y, sr=sr, n_mfcc=cfg.n_mfcc,
                                  n_fft=cfg.n_fft, hop_length=cfg.hop_length)
@@ -74,14 +75,14 @@ def plot_mfcc(y: np.ndarray, sr: int, title: str = "MFCC",
                                     x_axis="time", ax=ax)
     fig.colorbar(img, ax=ax)
     ax.set_title(title)
-    _savefig(fig, f"mfcc_{title.lower().replace(' ', '_')}", out)
+    _savefig(fig, f"mfcc_{title.lower().replace(' ', '_')}", out, suffix)
 
 
 # ---------------------------------------------------------------------------
 # Model evaluation plots
 # ---------------------------------------------------------------------------
 def plot_confusion_matrix(cm: np.ndarray, labels: List[str], title: str = "Confusion Matrix",
-                          normalized: bool = False, out: Path = Paths.figures):
+                          normalized: bool = False, out: Path = Paths.figures, suffix: str = ""):
     fig, ax = plt.subplots(figsize=(10, 8))
     fmt = ".2f" if normalized else "d"
     sns.heatmap(cm, annot=True, fmt=fmt, cmap="Blues",
@@ -90,10 +91,11 @@ def plot_confusion_matrix(cm: np.ndarray, labels: List[str], title: str = "Confu
     ax.set_xlabel("Predicted")
     ax.set_ylabel("Actual")
     tag = "normalized" if normalized else "raw"
-    _savefig(fig, f"cm_{tag}", out)
+    _savefig(fig, f"cm_{tag}", out, suffix)
 
 
-def plot_feature_importance(df: pd.DataFrame, top_n: int = 25, out: Path = Paths.figures):
+def plot_feature_importance(df: pd.DataFrame, top_n: int = 25,
+                            out: Path = Paths.figures, suffix: str = ""):
     fig, ax = plt.subplots(figsize=(10, 8))
     top = df.head(top_n)
     palette = sns.color_palette("viridis", len(top))
@@ -103,11 +105,11 @@ def plot_feature_importance(df: pd.DataFrame, top_n: int = 25, out: Path = Paths
     ax.invert_yaxis()
     ax.set_title(f"Top {top_n} Feature Importances")
     ax.set_xlabel("Importance")
-    _savefig(fig, "feature_importance", out)
+    _savefig(fig, "feature_importance", out, suffix)
 
 
 def plot_learning_curve(lc: Dict[str, np.ndarray], title: str = "Learning Curve",
-                        out: Path = Paths.figures):
+                        out: Path = Paths.figures, suffix: str = ""):
     fig, ax = plt.subplots()
     s = lc["train_sizes"]
 
@@ -123,10 +125,10 @@ def plot_learning_curve(lc: Dict[str, np.ndarray], title: str = "Learning Curve"
     ax.set_ylabel("Macro F1")
     ax.legend(loc="lower right")
     ax.grid(True, alpha=0.3)
-    _savefig(fig, "learning_curve", out)
+    _savefig(fig, "learning_curve", out, suffix)
 
 
-def plot_model_comparison(df: pd.DataFrame, out: Path = Paths.figures):
+def plot_model_comparison(df: pd.DataFrame, out: Path = Paths.figures, suffix: str = ""):
     """Bar chart comparing models — extracts numeric values from '0.xxxx ± 0.xxxx' strings."""
     fig, ax = plt.subplots(figsize=(10, 5))
     models = df["model"].values
@@ -147,4 +149,4 @@ def plot_model_comparison(df: pd.DataFrame, out: Path = Paths.figures):
     ax.set_title("Model Comparison (Cross-Validated)")
     ax.legend()
     ax.grid(axis="y", alpha=0.3)
-    _savefig(fig, "model_comparison", out)
+    _savefig(fig, "model_comparison", out, suffix)
