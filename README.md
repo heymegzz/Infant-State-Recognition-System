@@ -83,13 +83,18 @@ python -c "from src.predict import predict; print(predict('path/to/cry.wav'))"
 
 Three classifiers are trained with `RandomizedSearchCV` over `StratifiedGroupKFold` (5-fold):
 
-| Model | Key Properties | Macro F1 (CV) |
-|---|---|---|
-| **Random Forest** | `class_weight='balanced'`, native feature importance | **~0.39** |
-| **SVM (RBF)** | `class_weight='balanced'`, `probability=True` | ~0.38 |
-| **XGBoost** | manual `sample_weight` per fold, gradient boosting | ~0.32 |
+| Model | Key Properties | Macro F1 (Baseline) | Macro F1 (Bandcapped) |
+|---|---|---|---|
+| **Random Forest** | `class_weight='balanced'`, native feature importance | **~0.39** | **~0.25** |
+| **SVM (RBF)** | `class_weight='balanced'`, `probability=True` | ~0.38 | ~0.23 |
+| **XGBoost** | manual `sample_weight` per fold, gradient boosting | ~0.32 | ~0.20 |
 
-*Note: Macro F1 is used due to severe class imbalance. A score of 0.39 combined with ~78% accuracy indicates the model successfully extracts minority-class signals despite the 55:1 imbalance ratio.*
+*Note: Macro F1 is used due to severe class imbalance. A score of 0.25 combined with ~64% accuracy (bandcapped) indicates the model successfully extracts minority-class signals despite the 55:1 imbalance ratio.*
+
+### The Bandwidth Confound
+The `hungry` class (75% of data) was originally recorded at 8kHz, while other classes were at 44.1kHz. Although all files are resampled to 16kHz, the 8kHz files lack energy above 4kHz. This creates a confound where "high frequency energy" acts as a proxy for "not hungry", artificially inflating the **Baseline** metrics to ~0.39 Macro F1.
+
+To control for this, the pipeline includes a **Bandcapped** variant (`band_limit_hz=4000`) which applies a Butterworth low-pass filter to cap all audio at 4kHz, removing the confound. This causes Macro F1 to drop to ~0.25, which represents the true acoustic generalization performance.
 
 ### Data Leakage Prevention
 

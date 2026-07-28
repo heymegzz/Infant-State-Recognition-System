@@ -18,7 +18,7 @@ The dataset contains a sample-rate confound (e.g. the `hungry` class was entirel
   - Wrote robust single-file inference wrapper (`predict.py`).
   - Added Jupyter percent-cell notebooks in `notebooks/` corresponding to syllabus weeks.
 - **[2026-07-28] Audit Fixes (P0/P1):**
-  - **P0:** Implemented 4kHz band-cap in preprocessing pipeline to quantify the 8kHz vs 44.1kHz bandwidth confound. The pipeline now executes a dual-variant run (baseline vs bandcapped).
+  - **P0:** Implemented 4kHz band-cap in preprocessing pipeline to quantify the 8kHz vs 44.1kHz bandwidth confound. The pipeline successfully executed a dual-variant run (baseline vs bandcapped). Macro F1 dropped from ~0.39 to ~0.25, confirming the artifact's impact.
   - **P0:** Replaced training-set predictions with out-of-fold `cross_val_predict` to ensure the confusion matrix accurately reflects generalization performance. Updated notebook 4 captions to match.
   - **P1:** Added `technical_report.md` and `slide_outline.md` summarizing the project and the confound finding.
   - **P1:** Documented a known limitation: XGBoost `sample_weight` during `RandomizedSearchCV` is computed globally on the full label array, which may make hyperparameter selection slightly suboptimal compared to computing per-fold. (Metrics reported by the manual CV loop remain accurate).

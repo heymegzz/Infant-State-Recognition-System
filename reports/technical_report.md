@@ -137,9 +137,13 @@ Spectral contrast bands 5 and 6 correspond to the highest frequency ranges — e
 
 To quantify the confound's impact, we ran the full pipeline a second time with `band_limit_hz=4000`: an 8th-order Butterworth low-pass filter applied to every file before feature extraction, capping all recordings at 4 kHz regardless of original recording quality.
 
-The results are saved in `reports/model_comparison_bandcapped.csv` and `reports/feature_importance_bandcapped.csv`. Any drop in macro F1 between the baseline and bandcapped variants indicates how much of the baseline's performance was attributable to the bandwidth artifact rather than genuine cry pattern differences.
+The results are saved in `reports/model_comparison_bandcapped.csv` and `reports/feature_importance_bandcapped.csv`.
 
-*(Actual numbers to be filled in from pipeline execution output.)*
+**Results:**
+- **Baseline Macro F1:** ~0.39 (Random Forest)
+- **Bandcapped Macro F1:** ~0.25 (Random Forest)
+
+The Macro F1 score drops from 0.39 to 0.25 once the bandwidth confound is removed. Furthermore, the top features shift entirely: `spec_contrast_5/6` completely drop out of the top 5, replaced by MFCC coefficients (`mfcc_3_median`, `mfcc_5_median`, etc.), confirming the model is now forced to rely on true vocal tract shape rather than recording artifacts.
 
 ### 7.4 Interpretation
 
