@@ -1,0 +1,227 @@
+# %% [markdown]
+# # Infant State Recognition System
+# **Acoustic Feature Classification Pipeline**
+#
+# This notebook walks through the full ML pipeline: loading raw `.wav` recordings,
+# extracting acoustic features, training classifiers, and running inference.
+# All heavy lifting lives in `src/` — this notebook demonstrates usage, not reimplementation.
+
+# %%
+import sys
+from pathlib import Path
+
+# Ensure src/ is importable
+sys.path.insert(0, str(Path.cwd().parent))
+
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+from src.config import AudioConfig, FeatureConfig, Paths, LABELS
+from src.utils import set_seed
+
+set_seed(42)
+
+# %% [markdown]
+# ## 1. Dataset Overview
+#
+# The Donate-A-Cry Baby Cry Sense corpus contains 512 `.wav` recordings
+# across 8 infant physiological states. The class distribution is severely
+# imbalanced — `hungry` alone accounts for ~75% of all samples.
+
+# %%
+from src.dataset_builder import discover_files
+
+files = discover_files()
+labels = pd.Series([label for _, label, _ in files])
+print(f"Total files: {len(files)}")
+print(f"\nClass distribution:\n{labels.value_counts().sort_index()}")
+
+# %%
+fig, ax = plt.subplots(figsize=(8, 4))
+counts = labels.value_counts().sort_index()
+counts.plot.bar(ax=ax, color=sns.color_palette("Set2", len(counts)), edgecolor="black", linewidth=0.5)
+ax.set_title("Class Distribution")
+ax.set_ylabel("Count")
+ax.bar_label(ax.containers[0])
+plt.xticks(rotation=45, ha="right")
+plt.tight_layout()
+plt.show()
+
+# %% [markdown]
+# ## 2. Audio Preprocessing
+#
+# Each recording goes through: **load → silence trim → peak normalize → pad/truncate**
+# to produce a fixed-length 7-second signal at 16 kHz.
+
+# %%
+from src.preprocessing import preprocess, load_audio, trim_silence, normalize
+import librosa
+import librosa.display
+
+sample_path = next(Paths.raw_data.rglob("*.wav"))
+print(f"Sample: {sample_path.name}")
+print(f"Label:  {sample_path.parent.name}")
+
+# Raw audio
+y_raw, sr_raw = librosa.load(str(sample_path), sr=None)
+print(f"\nRaw: sr={sr_raw} Hz, duration={len(y_raw)/sr_raw:.2f}s, samples={len(y_raw)}")
+
+# Preprocessed audio
+y, sr = preprocess(sample_path)
+print(f"Preprocessed: sr={sr} Hz, duration={len(y)/sr:.2f}s, samples={len(y)}")
+
+# %%
+fig, axes = plt.subplots(2, 1, figsize=(12, 5), sharex=False)
+
+librosa.display.waveshow(y_raw, sr=sr_raw, ax=axes[0], alpha=0.7)
+axes[0].set_title(f"Raw Waveform (sr={sr_raw} Hz)")
+
+librosa.display.waveshow(y, sr=sr, ax=axes[1], alpha=0.7, color="tab:orange")
+axes[1].set_title(f"After Preprocessing (sr={sr} Hz, trimmed + normalized + padded to 7s)")
+
+plt.tight_layout()
+plt.show()
+
+# %% [markdown]
+# ## 3. Acoustic Feature Extraction
+#
+# We extract ~180 features per recording using multi-moment aggregation:
+# - **MFCCs** (13 coefficients × 5 statistical moments: mean, std, median, skew, kurtosis)
+# - **Δ / ΔΔ MFCCs** (13 × 2 moments each)
+# - **Spectral descriptors**: centroid, bandwidth, rolloff, flatness, contrast
+# - **Rhythm/energy**: ZCR, RMS
+# - **Tonal**: chroma (12-bin), tonnetz (6-dim)
+
+# %%
+from src.feature_extraction import extract_features
+
+feats = extract_features(y, sr)
+print(f"Feature vector length: {len(feats)}")
+print(f"\nFirst 10 features:")
+for i, (k, v) in enumerate(feats.items()):
+    if i >= 10:
+        break
+    print(f"  {k}: {v:.4f}")
+
+# %%
+# Mel-spectrogram visualization
+fig, axes = plt.subplots(1, 2, figsize=(14, 4))
+
+S = librosa.feature.melspectrogram(y=y, sr=sr, n_mels=128)
+S_db = librosa.power_to_db(S, ref=np.max)
+img1 = librosa.display.specshow(S_db, sr=sr, x_axis="time", y_axis="mel", ax=axes[0])
+fig.colorbar(img1, ax=axes[0], format="%+2.0f dB")
+axes[0].set_title("Mel Spectrogram")
+
+mfcc = librosa.feature.mfcc(y=y, sr=sr, n_mfcc=13)
+img2 = librosa.display.specshow(mfcc, sr=sr, x_axis="time", ax=axes[1])
+fig.colorbar(img2, ax=axes[1])
+axes[1].set_title("MFCCs (13 coefficients)")
+
+plt.tight_layout()
+plt.show()
+
+# %% [markdown]
+# ## 4. Building the Feature Dataset
+#
+# The dataset builder loops through all audio files, applies preprocessing and
+# feature extraction, and caches the result to `data/processed/features.csv`.
+
+# %%
+from src.dataset_builder import build_dataset
+
+df = build_dataset(force_rebuild=False)  # loads from cache if available
+print(f"Dataset shape: {df.shape}")
+print(f"Columns: {len(df.columns) - 3} features + 3 metadata (label, group, filename)")
+print(f"\nLabel distribution:\n{df['label'].value_counts().sort_index()}")
+df.head()
+
+# %% [markdown]
+# ## 5. Model Training & Evaluation
+#
+# We train three models — **Random Forest**, **SVM (RBF)**, **XGBoost** — with:
+# - `class_weight='balanced'` (RF, SVM) or `sample_weight` (XGBoost)
+# - `RandomizedSearchCV` for hyperparameter tuning
+# - `StratifiedGroupKFold` (5-fold) to prevent augmented-file leakage
+#
+# The results below are loaded from the saved reports (generated by `run_pipeline.py`).
+
+# %%
+comparison = pd.read_csv(Paths.reports / "model_comparison.csv")
+print("Model Comparison (Cross-Validated):")
+print(comparison.to_string(index=False))
+
+# %%
+fi = pd.read_csv(Paths.reports / "feature_importance.csv")
+print(f"\nTop 15 Most Important Features:")
+print(fi.head(15).to_string(index=False))
+
+# %% [markdown]
+# ## 6. Visualizing Results
+#
+# The pipeline generates confusion matrices, feature importance plots, learning
+# curves, and model comparison charts — all saved to `figures/`.
+
+# %%
+from PIL import Image
+
+fig_dir = Paths.figures
+fig_files = sorted(fig_dir.glob("*.png"))
+
+for f in fig_files:
+    print(f"  {f.name}")
+
+# Display key plots inline
+fig, axes = plt.subplots(1, 2, figsize=(16, 6))
+
+cm_img = Image.open(fig_dir / "cm_normalized.png")
+axes[0].imshow(cm_img)
+axes[0].axis("off")
+axes[0].set_title("Normalized Confusion Matrix")
+
+fi_img = Image.open(fig_dir / "feature_importance.png")
+axes[1].imshow(fi_img)
+axes[1].axis("off")
+axes[1].set_title("Feature Importance")
+
+plt.tight_layout()
+plt.show()
+
+# %% [markdown]
+# ## 7. Single-File Inference
+#
+# The inference engine wraps the full pipeline — preprocessing, feature extraction,
+# scaling, prediction — into a single function call.
+
+# %%
+from src.predict import predict
+
+test_file = next(Paths.raw_data.rglob("*.wav"))
+result = predict(str(test_file))
+
+print(f"File:       {test_file.name}")
+print(f"True label: {test_file.parent.name}")
+print(f"Predicted:  {result['label']}")
+print(f"Confidence: {result['confidence']}")
+print(f"\nPer-class probabilities:")
+for cls, prob in sorted(result["probabilities"].items(), key=lambda x: -x[1]):
+    bar = "█" * int(prob * 40)
+    print(f"  {cls:12s} {prob:.4f} {bar}")
+
+# %% [markdown]
+# ## 8. Summary
+#
+# | Component | Status |
+# |---|---|
+# | Audio preprocessing (16 kHz, silence trim, normalize) | ✅ |
+# | Multi-moment feature extraction (~180 features) | ✅ |
+# | Class imbalance handling (balanced weights, macro F1) | ✅ |
+# | Stratified group-aware cross-validation | ✅ |
+# | Random Forest, SVM, XGBoost comparison | ✅ |
+# | Confusion matrix + feature importance | ✅ |
+# | Single-line inference (`predict("file.wav")`) | ✅ |
+#
+# See `reports/model_comparison.csv` for detailed cross-validated metrics
+# and `figures/` for all generated visualizations.
